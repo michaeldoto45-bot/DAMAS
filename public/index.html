@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DAMAS</title><link rel="manifest" href="/manifest.json"><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js")</script></head>
+<body>
+    <div class="header">DAM<span>AS</span></div>
+    <div class="feed" id="feed"></div>
+    <div class="upload-bar">
+        <button class="add-btn" onclick="document.getElementById('modal').style.display='flex'">+ Pakia Video</button>
+    </div>
+    <div id="modal">
+        <form action="/api/upload" method="POST" enctype="multipart/form-data">
+            <h3>Pakia Video kwenye DAMAS</h3>
+            <input type="file" name="video" accept="video/*" required>
+            <input type="text" name="caption" placeholder="Andika maelezo (caption)..." required>
+            <button type="submit" style="background:#fe2c55; color:white; font-weight:bold;">Posti Sasa</button>
+            <button type="button" onclick="document.getElementById('modal').style.display='none'">Ghairi</button>
+        </form>
+    </div>
+    <script>
+        async function loadVideos() {
+            const res = await fetch('/api/videos');
+            const videos = await res.json();
+            const feed = document.getElementById('feed');
+            feed.innerHTML = '';
+            videos.forEach(v => {
+                const div = document.createElement('div');
+                div.className = 'card';
+                div.innerHTML = `
+                    <video src="/uploads/${v.filename}" loop playsinline onclick="this.paused ? this.play() : this.pause()"></video>
+                    <div class="info">
+                        <h4>@damas_creator</h4>
+                        <p>${v.caption}</p>
+                    </div>
+                    <div class="actions">
+                        <button class="like-btn" onclick="likeVideo(${v.id}, this)">❤️<br><span style="font-size:14px">${v.likes}</span></button>
+                    </div>
+                `;
+                feed.appendChild(div);
+            });
+        }
+        async function likeVideo(id, btn) {
+            const res = await fetch('/api/like/' + id, { method: 'POST' });
+            const data = await res.json();
+            btn.querySelector('span').innerText = data.likes;
+        }
+        loadVideos();
+    </script>
+</body>
+</html>
