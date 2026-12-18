@@ -1,52 +1,156 @@
 <!DOCTYPE html>
 <html lang="sw">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DAMAS</title><link rel="manifest" href="/manifest.json"><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js")</script></head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <title>DAMAS</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
+    body { background: #000; color: #fff; overflow-x: hidden; }
+    .header { position: fixed; top: 0; width: 100%; padding: 15px; display: flex; justify-content: space-between; align-items: center; background: rgba(0,0,0,0.6); z-index: 10; font-weight: bold; font-size: 20px; letter-spacing: 2px; }
+    .refresh-btn { background: rgba(255,255,255,0.15); border: none; color: #fff; padding: 6px 12px; border-radius: 20px; font-size: 14px; cursor: pointer; }
+    .refresh-btn:active { background: #25f4ee; color: #000; }
+    .feed { height: 100vh; overflow-y: scroll; scroll-snap-type: y mandatory; }
+    .card { position: relative; height: 100vh; width: 100vw; scroll-snap-align: start; display: flex; align-items: center; justify-content: center; background: #111; }
+    video, img { width: 100%; height: 100%; object-fit: contain; }
+    .info { position: absolute; bottom: 80px; left: 15px; right: 70px; text-shadow: 1px 1px 3px #000; }
+    .info h4 { margin-bottom: 5px; font-size: 16px; }
+    .info p { font-size: 14px; color: #eee; }
+    .actions { position: absolute; bottom: 90px; right: 15px; display: flex; flex-direction: column; gap: 15px; }
+    .like-btn { background: none; border: none; color: #fff; font-size: 28px; cursor: pointer; }
+    .upload-bar { position: fixed; bottom: 15px; width: 100%; display: flex; justify-content: center; gap: 10px; z-index: 10; }
+    .add-btn { background: #fe2c55; color: #fff; border: none; padding: 12px 20px; border-radius: 25px; font-weight: bold; font-size: 14px; cursor: pointer; }
+    .add-btn.photo { background: #25f4ee; color: #000; }
+    #modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 20; align-items: center; justify-content: center; padding: 20px; }
+    form { background: #1e1e1e; padding: 20px; border-radius: 12px; width: 100%; max-width: 350px; display: flex; flex-direction: column; gap: 15px; }
+    input, button { padding: 12px; border-radius: 8px; border: none; font-size: 15px; }
+    input[type="text"] { background: #333; color: #fff; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+  </style>
+</head>
 <body>
-    <div class="header">DAM<span>AS</span></div>
-    <div class="feed" id="feed"></div>
-    <div class="upload-bar">
-        <button class="add-btn" onclick="document.getElementById('modal').style.display='flex'">+ Pakia Video</button>
-    </div>
-    <div id="modal">
-        <form action="/api/upload" method="POST" enctype="multipart/form-data">
-            <h3>Pakia Video kwenye DAMAS</h3>
-            <input type="file" name="video" accept="video/*" required>
-            <input type="text" name="caption" placeholder="Andika maelezo (caption)..." required>
-            <button type="submit" style="background:#fe2c55; color:white; font-weight:bold;">Posti Sasa</button>
-            <button type="button" onclick="document.getElementById('modal').style.display='none'">Ghairi</button>
-        </form>
-    </div>
-    <script>
-        async function loadVideos() {
-            const res = await fetch('/api/videos');
-            const videos = await res.json();
-            const feed = document.getElementById('feed');
-            feed.innerHTML = '';
-            videos.forEach(v => {
-                const div = document.createElement('div');
-                div.className = 'card';
-                div.innerHTML = `
-                    <video src="/uploads/${v.filename}" loop playsinline onclick="this.paused ? this.play() : this.pause()"></video>
-                    <div class="info">
-                        <h4>@damas_creator</h4>
-                        <p>${v.caption}</p>
-                    </div>
-                    <div class="actions">
-                        <button class="like-btn" onclick="likeVideo(${v.id}, this)">❤️<br><span style="font-size:14px">${v.likes}</span></button>
-                    </div>
-                `;
-                feed.appendChild(div);
-            });
+  <div class="header">
+    <span style="width:40px;"></span>
+    <span>DAMAS</span>
+    <button class="refresh-btn" onclick="sasishaApp()">🔄</button>
+  </div>
+  <div class="feed" id="feed"></div>
+  
+  <div class="upload-bar">
+    <button class="add-btn photo" onclick="funguaFomu('image/*')">+ Posti Picha</button>
+    <button class="add-btn" onclick="funguaFomu('video/*')">+ Posti Video</button>
+  </div>
+
+  <div id="modal">
+    <form id="upload-form">
+      <h3 id="modal-title">Pakia kwenye DAMAS</h3>
+      <input type="file" id="file-input" name="video" required>
+      <input type="text" id="caption-input" name="caption" placeholder="Andika maelezo (caption)..." required>
+      <button type="submit" id="submit-btn" style="background:#fe2c55; color:white; font-weight:bold;">Posti Sasa</button>
+      <button type="button" id="cancel-btn" onclick="fungaFomu()" style="background:#444; color:#fff;">Ghairi</button>
+    </form>
+  </div>
+
+  <script>
+    function sasishaApp() {
+      // Hii inalazimisha app kuvuta maboresho mapya kutoka seva bila cache
+      window.location.href = window.location.pathname + '?t=' + Date.now();
+    }
+
+    function funguaFomu(aina) {
+      const input = document.getElementById('file-input');
+      const caption = document.getElementById('caption-input');
+      const title = document.getElementById('modal-title');
+      const submitBtn = document.getElementById('submit-btn');
+      const cancelBtn = document.getElementById('cancel-btn');
+      
+      input.value = '';
+      caption.value = '';
+      input.setAttribute('accept', aina);
+      title.innerText = aina === 'image/*' ? 'Pakia Picha kwenye DAMAS' : 'Pakia Video kwenye DAMAS';
+      submitBtn.disabled = false;
+      submitBtn.innerText = 'Posti Sasa';
+      cancelBtn.disabled = false;
+      document.getElementById('modal').style.display = 'flex';
+    }
+
+    function fungaFomu() {
+      document.getElementById('modal').style.display = 'none';
+    }
+
+    document.getElementById('upload-form').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const submitBtn = document.getElementById('submit-btn');
+      const cancelBtn = document.getElementById('cancel-btn');
+      submitBtn.disabled = true;
+      cancelBtn.disabled = true;
+      submitBtn.innerText = 'Inapakia... Subiri ⏳';
+
+      try {
+        const formData = new FormData(this);
+        const res = await fetch('/api/upload', {
+          method: 'POST',
+          body: formData
+        });
+        const data = await res.json();
+
+        if (res.ok && data.success) {
+          fungaFomu();
+          loadVideos();
+        } else {
+          alert('Imeshindwa kupakia: ' + (data.error || 'Tatizo la mtandao'));
+          submitBtn.disabled = false;
+          cancelBtn.disabled = false;
+          submitBtn.innerText = 'Posti Sasa';
         }
-        async function likeVideo(id, btn) {
-            const res = await fetch('/api/like/' + id, { method: 'POST' });
-            const data = await res.json();
-            btn.querySelector('span').innerText = data.likes;
-        }
-        loadVideos();
-    </script>
+      } catch (err) {
+        alert('Tatizo la muunganisho: ' + err.message);
+        submitBtn.disabled = false;
+        cancelBtn.disabled = false;
+        submitBtn.innerText = 'Posti Sasa';
+      }
+    });
+
+    async function loadVideos() {
+      const res = await fetch('/api/videos?t=' + Date.now());
+      const videos = await res.json();
+      const feed = document.getElementById('feed');
+      feed.innerHTML = '';
+      videos.forEach(v => {
+        const isImage = v.filename.match(/\.(jpg|jpeg|png|gif|webp|bmp)$/i) || v.filename.includes('/image/upload/');
+        const mediaTag = isImage 
+          ? `<img src="${v.filename}" loading="lazy" alt="Picha">`
+          : `<video src="${v.filename}" preload="metadata" loop playsinline onclick="this.paused ? this.play() : this.pause()"></video>`;
+
+        const div = document.createElement('div');
+        div.className = 'card';
+        div.innerHTML = `
+          ${mediaTag}
+          <div class="info">
+            <h4>@damas_creator</h4>
+            <p>${v.caption}</p>
+          </div>
+          <div class="actions">
+            <button class="like-btn" onclick="likeVideo(${v.id}, this)">❤️<br><span style="font-size:14px">${v.likes}</span></button>
+          </div>
+        `;
+        feed.appendChild(div);
+      });
+    }
+
+    async function likeVideo(id, btn) {
+      const span = btn.querySelector('span');
+      span.innerText = parseInt(span.innerText) + 1;
+      await fetch('/api/like/' + id, { method: 'POST' });
+    }
+
+    // Kila mtumiaji akirudi kwenye app kutoka kwenye app nyingine, ipate machapisho mapya
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) loadVideos();
+    });
+
+    loadVideos();
+  </script>
 </body>
 </html>
