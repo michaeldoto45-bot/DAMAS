@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <title>Fungua Akaunti - DAMAS</title>
+    <style>
+        body { font-family: sans-serif; background: #111; color: white; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 15px; box-sizing: border-box; }
+        form { background: #222; padding: 20px; border-radius: 12px; width: 100%; max-width: 350px; }
+        input[type="text"], input[type="password"] { width: 100%; padding: 12px; margin: 8px 0; border: none; border-radius: 6px; box-sizing: border-box; background: #333; color: #fff; font-size: 15px; }
+        .file-box { display: block; background: #2b2b2b; color: #00f2ea; border: 1.5px dashed #00f2ea; padding: 14px; border-radius: 8px; text-align: center; font-weight: bold; margin: 12px 0; cursor: pointer; font-size: 14px; }
+        button { width: 100%; padding: 12px; margin-top: 10px; background: #fe2c55; color: white; border: none; border-radius: 6px; font-weight: bold; font-size: 15px; cursor: pointer; }
+        a { color: #00f2ea; text-decoration: none; display: block; text-align: center; margin-top: 15px; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <form action="/register" method="POST" enctype="multipart/form-data">
+        <h2 style="margin-top:0; text-align:center;">Fungua Akaunti DAMAS</h2>
+        <input type="text" name="username" placeholder="Jina Lako (Username)" required>
+        <input type="password" name="password" placeholder="Tengeneza Password" required>
+        
+        <label for="avatar-signup" class="file-box" id="signup-file-label">🖼️ Gusa Hapa Kuchagua Picha ya Profile (Hiari)</label>
+        <input type="file" id="avatar-signup" name="avatar" accept="image/jpeg,image/png,image/webp,image/gif" style="display:none;" onchange="if(this.files[0]) document.getElementById('signup-file-label').innerText = '✅ Picha: ' + this.files[0].name;">
+        
+        <button type="submit">Fungua Akaunti Sasa</button>
+        <a href="/login.html">Tayari una akaunti? Ingia hapa</a>
+    </form>
+</body>
+</html>
