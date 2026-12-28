@@ -207,3 +207,12 @@ async function loadProfile() {
     });
 }
 loadProfile();
+
+async function sasishaAppProfile(el) {
+  el.innerHTML = "<span>⏳ Inasasisha App...</span><span></span>";
+  if ("caches" in window) {
+    const keys = await caches.keys();
+    await Promise.all(keys.map(k => caches.delete(k)));
+  }
+  setTimeout(() => { window.location.href = "/?v=" + Date.now(); }, 500);
+}

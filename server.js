@@ -1,5 +1,6 @@
 require('dotenv').config();
 const express = require('express');
+const compression = require('compression');
 const multer = require('multer');
 const fs = require('fs');
 const os = require('os');
@@ -11,6 +12,7 @@ const cloudinary = require('cloudinary').v2;
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+app.use(compression());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -22,7 +24,7 @@ app.use(session({
   cookie: { maxAge: 30 * 24 * 60 * 60 * 1000 }
 }));
 
-app.use(express.static('public'));
+app.use(express.static('public', { maxAge: '1h', etag: true }));
 
 if (!fs.existsSync('./videos.json')) fs.writeFileSync('./videos.json', '[]');
 if (!fs.existsSync('./users.json')) fs.writeFileSync('./users.json', '[]');
@@ -31,12 +33,14 @@ if (!fs.existsSync('./users.json')) fs.writeFileSync('./users.json', '[]');
 let usersCache = JSON.parse(fs.readFileSync('./users.json'));
 let videosCache = JSON.parse(fs.readFileSync('./videos.json'));
 
-function saveUsers() {
-  fs.writeFile('./users.json', JSON.stringify(usersCache, null, 2), () => {});
+function safeWriteJSON(file, data) {
+  const tmp = file + ".tmp";
+  fs.writeFile(tmp, JSON.stringify(data, null, 2), (err) => {
+    if (!err) fs.rename(tmp, file, () => {});
+  });
 }
-function saveVideos() {
-  fs.writeFile('./videos.json', JSON.stringify(videosCache, null, 2), () => {});
-}
+function saveUsers() { safeWriteJSON("./users.json", usersCache); }
+function saveVideos() { safeWriteJSON("./videos.json", videosCache); }
 
 cloudinary.config({
   cloud_name: process.env.CLOUD_NAME,
@@ -203,6 +207,28 @@ app.post('/api/like/:id', (req, res) => {
     saveVideos();
   }
   res.json({ success: true, likes: video ? video.likes : 0 });
+});
+
+app.delete("/api/videos/:id", (req, res) => {
+  const index = videosCache.findIndex(v => v.id == req.params.id);
+  if (index === -1) return res.status(404).json({ error: "Haikupatikana" });
+
+  const currentUser = (req.session.username || "").trim().toLowerCase();
+  const postAuthor = (videosCache[index].author || "").trim().toLowerCase();
+
+  if (!currentUser || currentUser !== postAuthor) {
+    return res.status(403).json({ error: "Huna ruhusa ya kufuta posti hii" });
+  }
+
+  videosCache.splice(index, 1);
+  saveVideos();
+  res.json({ success: true });
+});
+
+
+app.use((err, req, res, next) => {
+  console.error("TATIZO KWA MTUMIAJI:", err.message);
+  res.status(500).json({ error: "Kuna tatizo limetokea kwenye server." });
 });
 
 app.listen(PORT, () => {

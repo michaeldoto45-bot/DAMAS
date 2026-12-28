@@ -22,16 +22,22 @@ async function sasishaApp() {
 
 function funguaFomu(aina) {
   if (inaPakiaSasa) {
-    alert('Subiri chapisho la sasa limalize kupakia kwanza!');
+    alert("Subiri chapisho la sasa limalize kupakia kwanza!");
     return;
   }
-  const input = document.getElementById('file-input');
-  document.getElementById('caption-input').value = '';
-  input.value = '';
-  input.setAttribute('accept', aina === 'image/*' ? 'image/jpeg,image/png,image/webp,image/gif,image/*' : 'video/mp4,video/3gpp,video/webm,video/quicktime,video/*');
-  document.getElementById('file-label').innerText = aina === 'image/*' ? '🖼️ Gusa Hapa Kuchagua Picha' : '🎬 Gusa Hapa Kuchagua Video';
-  document.getElementById('modal-title').innerText = aina === 'image/*' ? 'Pakia Picha kwenye DAMAS' : 'Pakia Video kwenye DAMAS';
-  document.getElementById('modal').style.display = 'flex';
+  const input = document.getElementById("file-input");
+  document.getElementById("caption-input").value = "";
+  input.value = "";
+  if (aina === "video/*,image/*") {
+    input.setAttribute("accept", "video/mp4,video/3gpp,video/webm,video/quicktime,video/*,image/jpeg,image/png,image/webp,image/gif,image/*");
+    document.getElementById("file-label").innerText = "🎬🖼️ Chagua Video au Picha";
+    document.getElementById("modal-title").innerText = "Pakia kwenye DAMAS";
+  } else {
+    input.setAttribute("accept", aina === "image/*" ? "image/jpeg,image/png,image/webp,image/gif,image/*" : "video/mp4,video/3gpp,video/webm,video/quicktime,video/*");
+    document.getElementById("file-label").innerText = aina === "image/*" ? "🖼️ Gusa Hapa Kuchagua Picha" : "🎬 Gusa Hapa Kuchagua Video";
+    document.getElementById("modal-title").innerText = aina === "image/*" ? "Pakia Picha kwenye DAMAS" : "Pakia Video kwenye DAMAS";
+  }
+  document.getElementById("modal").style.display = "flex";
 }
 
 function fungaFomu() {
@@ -136,6 +142,13 @@ document.getElementById('upload-form').addEventListener('submit', async function
 });
 
 async function loadVideos() {
+  let myUser = "";
+  try {
+    const meRes = await fetch('/api/me');
+    const meData = await meRes.json();
+    myUser = ((meData.user && meData.user.username) || meData.username || meData.name || localStorage.getItem("damas_user") || "").trim().toLowerCase(); if(myUser) localStorage.setItem("damas_user", myUser);
+  } catch (e) {}
+
   const res = await fetch('/api/videos');
   const videos = await res.json();
   const feed = document.getElementById('feed');
@@ -162,6 +175,7 @@ async function loadVideos() {
       <div class="actions">
         <a href="/profile.html" class="profile-action" title="@${v.author || 'D'}">${avatarHtml}</a>
         <button class="like-btn" onclick="likeVideo(${v.id}, this)">❤️<br><span style="font-size:14px">${v.likes}</span></button>
+        ${myUser && (v.author || "").trim().toLowerCase() === myUser ? `<button class="like-btn" onclick="futaPosti(${v.id}, this)" style="color:#fe2c55; margin-top:8px;" title="Futa">🗑️<br><span style="font-size:12px">Futa</span></button>` : ""}
       </div>
     `;
     feed.appendChild(div);
@@ -180,3 +194,23 @@ function likeVideo(id, btn) {
 
 checkAuth();
 loadVideos();
+
+async function futaPosti(id, btn) {
+  if (!confirm("Una uhakika unataka kufuta posti hii?")) return;
+  const res = await fetch("/api/videos/" + id, { method: "DELETE" });
+  const data = await res.json();
+  if (data.success) {
+    const card = btn.closest(".card");
+    if (card) card.remove();
+  } else {
+    alert(data.error || "Imeshindwa kufuta");
+  }
+}
+
+// Gusa video kusimamisha au kuendelea
+document.addEventListener("click", function(e) {
+  if (e.target && e.target.tagName === "VIDEO") {
+    if (e.target.paused) e.target.play().catch(()=>{});
+    else e.target.pause();
+  }
+});
